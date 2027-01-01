@@ -9,7 +9,8 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon.svg">
     <title>Rebeca 2.0 — Assistente Pessoal</title>
-    <link rel="stylesheet" href="style.css">\n    <link rel="stylesheet" href="atlas.css?v=1">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="atlas.css?v=1">
 </head>
 <body>
 <div class="app-container">
@@ -34,6 +35,7 @@
 </div>
 <h1>Rebeca 2.0</h1>
 <p class="subtitle">Assistente Pessoal Modular</p>
+<button id="atlasLaunch" class="atlas-launch-btn" type="button" title="Abrir agente executor ATLAS">ATLAS</button>
 </header>
 <main class="chat-panel" id="chatPanel">
 <div class="chat-messages" id="chatMessages">
@@ -63,7 +65,8 @@
 <div class="status-bar" id="statusBar"></div>
 </footer>
 </div>
-<script src="app.js?v=17"></script>\n<script src="atlas.js?v=1"></script>
+<script src="app.js?v=17"></script>
+<script src="atlas.js?v=1"></script>
 <script>
 // Remove the old service worker and its cache so the browser loads the current app files.
 if ('serviceWorker' in navigator) {
