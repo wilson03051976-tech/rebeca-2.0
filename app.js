@@ -325,6 +325,11 @@ function toggleVoice() {
   showStatus(voiceEnabled ? 'Voz ativada' : 'Voz desativada', 'info');
 }
 
+// Keep the chat scrolled to the newest message. This was missing and crashed init().
+function scrollToBottom() {
+  if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
 // Render chat
 function renderChat() {
   chatMessages.innerHTML = '';
@@ -448,7 +453,6 @@ async function callGeminiAPI(userMessage, apiKey) {
       },
       contents,
       generationConfig: {
-        temperature: 0.7,
         maxOutputTokens: 2048
       }
     };
