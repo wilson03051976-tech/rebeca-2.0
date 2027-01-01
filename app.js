@@ -454,7 +454,7 @@ async function callGeminiAPI(userMessage, apiKey) {
     systemInstruction: {
       parts: [{
         text: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' +
-          (memoryNotes ? '\\n\\nNotas de memória:\\n' + memoryNotes : '')
+          (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
       }]
     },
     contents,
@@ -513,7 +513,7 @@ async function callGeminiAPI(userMessage, apiKey) {
       return await Promise.race([request, timeout]);
     } catch (error) {
       lastError = error;
-      const transient = /\\((408|429|500|502|503|504)\\)|Tempo limite|Failed to fetch|NetworkError|Load failed/i.test(error.message || '');
+      const transient = /\((408|429|500|502|503|504)\)|Tempo limite|Failed to fetch|NetworkError|Load failed/i.test(error.message || '');
       if (!transient || attempt === 2) throw error;
       showStatus('Conexão instável; nova tentativa ' + (attempt + 2) + ' de 3...', 'info');
       await new Promise(resolve => setTimeout(resolve, 1200 * Math.pow(2, attempt)));
