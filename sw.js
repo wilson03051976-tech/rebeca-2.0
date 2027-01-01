@@ -1,9 +1,9 @@
-const CACHE_NAME = 'rebeca-2-cache-v6';
+const CACHE_NAME = 'rebeca-2-cache-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './style.css',
-  './app.js?v=6',
+  './app.js?v=7',
   './manifest.webmanifest',
   './icon.svg'
 ];
