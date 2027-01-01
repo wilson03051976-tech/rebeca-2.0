@@ -397,35 +397,45 @@ function showLoading(show) {
 // Send message — always release the typing indicator, even if the network hangs.
 async function sendMessage() {
   const message = userInput.value.trim();
-  if (!message || isProcessing) return;
-
-  let apiKey;
-  try {
-    apiKey = localStorage.getItem(API_KEY_STORAGE);
-  } catch (error) {
-    showStatus('Não consegui ler a chave salva neste navegador.', 'error');
-    return;
-  }
-  if (!apiKey) {
-    showStatus('Chave Gemini não encontrada. Abra Configurações e confira se foi salva.', 'error');
+  if (!message) return;
+  if (isProcessing) {
+    showStatus('Aguarde: ainda estou respondendo à mensagem anterior.', 'info');
     return;
   }
 
+  // Move the text into the conversation immediately. A missing/unreadable key
+  // must never make the Send button appear to do nothing.
   userInput.value = '';
   userInput.style.height = 'auto';
   chatHistory.push({ role: 'user', content: message });
   addMessageToDOM('user', message);
   saveToStorage();
-  showLoading(true);
 
+  let apiKey;
   try {
-    const response = await callGeminiAPI(message, apiKey);
+    apiKey = localStorage.getItem(API_KEY_STORAGE);
+  } catch (error) {
+    const detail = 'Não consegui acessar a chave salva neste navegador. Abra Configurações e confira o armazenamento do navegador.';
+    addMessageToDOM('assistant', detail);
+    showStatus(detail, 'error');
+    return;
+  }
+  if (!apiKey || !apiKey.trim()) {
+    const detail = 'A mensagem chegou à Rebeca, mas não encontrei a chave Gemini neste endereço do navegador. Abra ⚙️ Configurações, confira a chave e toque em Salvar Chave.';
+    addMessageToDOM('assistant', detail);
+    showStatus('Chave Gemini não encontrada neste navegador.', 'error');
+    return;
+  }
+
+  showLoading(true);
+  try {
+    const response = await callGeminiAPI(message, apiKey.trim());
     chatHistory.push({ role: 'assistant', content: response });
     addMessageToDOM('assistant', response);
     saveToStorage();
     if (voiceEnabled) speak(response);
   } catch (error) {
-    const detail = 'Não consegui resposta: ' + (error.message || error);
+    const detail = 'Falha na conexão com o Gemini: ' + (error.message || error);
     showStatus(detail, 'error');
     addMessageToDOM('assistant', detail);
     console.error('Error calling Gemini API:', error);
@@ -598,16 +608,8 @@ function setupEventListeners() {
     console.error('Rebeca: elementos da tela não encontrados.', {sendButton, userInput, statusBar});
     return;
   }
-  sendButton.addEventListener('click', function(event) {
-    event.preventDefault();
-    if (isProcessing) return;
-    sendMessage().catch(function(error) {
-      showLoading(false);
-      sendButton.disabled = false;
-      showStatus('Falha no envio: ' + (error.message || error), 'error');
-      console.error('Falha no envio:', error);
-    });
-  });
+  // Bind directly to the button as a fallback-safe single click handler.
+  sendButton.onclick = window.rebecaSendMessage;
   
   userInput.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
