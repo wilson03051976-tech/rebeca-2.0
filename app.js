@@ -428,56 +428,76 @@ async function sendMessage() {
   }
 }
 
-// Call Gemini API
+// Call Gemini API using Google's native GenerateContent endpoint
 async function callGeminiAPI(userMessage, apiKey) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
-  
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
+
   try {
-    const messages = [
-      {
-        role: 'system',
-        content: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' + (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
+    const contents = chatHistory.map(msg => ({
+      role: msg.role === 'user' ? 'user' : 'model',
+      parts: [{ text: String(msg.content || '') }]
+    }));
+
+    const requestBody = {
+      systemInstruction: {
+        parts: [{
+          text: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' +
+            (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
+        }]
       },
-      ...chatHistory.map(msg => ({
-        role: msg.role === 'user' ? 'user' : 'assistant',
-        content: msg.content
-      }))
-    ];
-    
-    const response = await fetch(GEMINI_API_URL, {
+      contents,
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 2048
+      }
+    };
+
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(GEMINI_MODEL) + ':generateContent';
+
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + apiKey
+        'x-goog-api-key': apiKey
       },
-      body: JSON.stringify({
-        model: GEMINI_MODEL,
-        messages: messages
-      }),
+      body: JSON.stringify(requestBody),
       signal: controller.signal
     });
-    
-    clearTimeout(timeoutId);
-    
+
+    const responseText = await response.text();
+    let data = {};
+    try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error?.message || 'Erro ' + response.status + ': ' + response.statusText);
+      const detail = data.error && data.error.message
+        ? data.error.message
+        : (responseText || response.statusText);
+      throw new Error('Google Gemini (' + response.status + '): ' + detail);
     }
-    
-    const data = await response.json();
-    
-    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
-      throw new Error('Resposta inválida da API');
+
+    const parts = data.candidates && data.candidates[0] &&
+      data.candidates[0].content && data.candidates[0].content.parts;
+    const answer = Array.isArray(parts)
+      ? parts.map(part => part.text || '').join('').trim()
+      : '';
+
+    if (!answer) {
+      const reason = data.candidates && data.candidates[0] &&
+        data.candidates[0].finishReason;
+      throw new Error('O Gemini respondeu sem texto.' +
+        (reason ? ' Motivo: ' + reason : ' Verifique os limites e permissões da chave.'));
     }
-    
-    return data.choices[0].message.content;
+
+    return answer;
   } catch (error) {
-    clearTimeout(timeoutId);
     if (error.name === 'AbortError') {
-      throw new Error('Tempo limite excedido. Verifique sua conexão.');
+      throw new Error('Tempo limite excedido após 45 segundos. Verifique a conexão.');
     }
     throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
