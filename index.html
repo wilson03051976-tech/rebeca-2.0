@@ -64,5 +64,19 @@
 </footer>
 </div>
 <script src="app.js?v=9"></script>
+<script>
+// Remove the old service worker and its cache so the browser loads the current app files.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function(registrations) {
+    registrations.forEach(function(registration) { registration.unregister(); });
+  }).catch(function(error) { console.warn('Não foi possível remover cache antigo:', error); });
+}
+if ('caches' in window) {
+  caches.keys().then(function(names) {
+    names.filter(function(name) { return name.indexOf('rebeca-2-cache-') === 0; })
+      .forEach(function(name) { caches.delete(name); });
+  }).catch(function(error) { console.warn('Não foi possível limpar cache antigo:', error); });
+}
+</script>
 </body>
 </html>
