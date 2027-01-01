@@ -379,7 +379,7 @@ function showStatus(message, type = 'info') {
 function showLoading(show) {
   isProcessing = show;
   sendButton.disabled = show;
-  micButton.disabled = show;
+  // Keep the text field and microphone available while a reply is being generated.
   
   if (show) {
     const loadingDiv = document.createElement('div');
@@ -547,16 +547,17 @@ function initSpeechRecognition() {
   };
   
   recognition.onresult = function(event) {
-    const transcript = event.results[0][0].transcript;
-    userInput.value = transcript;
-    micButton.classList.remove('recording');
-    if (transcript && transcript.trim()) {
-      showStatus('Entendi. Enviando sua fala...', 'info');
-      sendMessage().catch(function(error) {
-        showLoading(false);
-        showStatus('Falha ao enviar sua fala: ' + (error.message || error), 'error');
-      });
+    const transcript = event.results[0][0].transcript.trim();
+    // Voice is optional input: put recognized words in the same editable field.
+    // Never auto-send or replace text the user has already typed.
+    if (transcript) {
+      const existing = userInput.value.trim();
+      userInput.value = existing ? existing + ' ' + transcript : transcript;
+      userInput.dispatchEvent(new Event('input', { bubbles: true }));
+      userInput.focus();
+      showStatus('Fala transcrita. Você pode editar ou continuar digitando e tocar em Enviar.', 'success');
     }
+    micButton.classList.remove('recording');
   };
   
   recognition.onerror = function(event) {
