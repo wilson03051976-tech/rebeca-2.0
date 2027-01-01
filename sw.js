@@ -3,7 +3,9 @@ const STATIC_ASSETS = [
   './',
   './index.html',
   './style.css',
-  './app.js?v=17',\n  './atlas.js?v=1',\n  './atlas.css?v=1',
+  './app.js?v=17',
+  './atlas.js?v=1',
+  './atlas.css?v=1',
   './manifest.webmanifest',
   './icon.svg'
 ];
