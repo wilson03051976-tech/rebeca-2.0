@@ -593,5 +593,24 @@ function setupEventListeners() {
   });
 }
 
+// Fallback global: mantém o botão funcional mesmo se o listener não for registrado.
+window.rebecaSendMessage = function() {
+  const input = document.getElementById('userInput');
+  const button = document.getElementById('sendButton');
+  if (!input || !button) return;
+  if (typeof sendMessage !== 'function') {
+    const status = document.getElementById('statusBar');
+    if (status) status.textContent = 'Erro ao iniciar o envio. Recarregue a página.';
+    return;
+  }
+  if (isProcessing) return;
+  sendMessage().catch(function(error) {
+    showLoading(false);
+    button.disabled = false;
+    showStatus('Falha no envio: ' + (error.message || error), 'error');
+    console.error('Falha no envio:', error);
+  });
+};
+
 // Initialize app
 init();
