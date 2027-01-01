@@ -1,0 +1,19 @@
+{
+  "name": "Rebeca 2.0",
+  "short_name": "Rebeca",
+  "description": "Assistente pessoal modular com interface web e voz",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#6c5ce7",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
