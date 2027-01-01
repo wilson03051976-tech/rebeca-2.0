@@ -436,10 +436,25 @@ async function sendMessage() {
 // Google AI Developers Forum has documented direct API hangs/503s on gemini-3.8-flash.
 async function callGeminiAPI(userMessage, apiKey) {
   const models = ['gemini-3.8-flash', 'gemini-3.6-flash'];
-  const contents = chatHistory.map(msg => ({
-    role: msg.role === 'user' ? 'user' : 'model',
-    parts: [{ text: String(msg.content || '') }]
-  }));
+  // Gemini REST requires alternating user/model turns. Failed sends can leave
+  // consecutive user entries in localStorage, so merge adjacent same-role turns.
+  const contents = [];
+  for (const msg of chatHistory) {
+    const role = msg.role === 'user' ? 'user' : 'model';
+    const value = String(msg.content || '').trim();
+    if (!value) continue;
+    const previous = contents[contents.length - 1];
+    if (previous && previous.role === role) {
+      previous.parts.push({ text: value });
+    } else {
+      contents.push({ role, parts: [{ text: value }] });
+    }
+  }
+  // A conversation must start with a user turn.
+  while (contents.length && contents[0].role !== 'user') contents.shift();
+  if (!contents.length || contents[contents.length - 1].role !== 'user') {
+    contents.push({ role: 'user', parts: [{ text: String(userMessage || '') }] });
+  }
 
   const requestBody = {
     systemInstruction: {
