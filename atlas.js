@@ -53,7 +53,7 @@
     }catch(e){taskRec.status='falhou';persist();const msg='Não consegui concluir a execução: '+(e.name==='AbortError'?'tempo limite da conexão.':e.message);add('system',msg);$('atlasStatus').textContent='Falha na execução';}
     finally{busy=false;$('atlasPanel')?.classList.remove('atlas-busy');}
   }
-  function install(){const header=document.querySelector('.app-header');if(!header||$('atlasLaunch'))return;const btn=document.createElement('button');btn.id='atlasLaunch';btn.className='atlas-launch-btn';btn.textContent='ATLAS';btn.title='Abrir agente executor ATLAS';btn.onclick=open;header.appendChild(btn)}
+  function install(){const header=document.querySelector('.app-header');if(!header)return;let btn=$('atlasLaunch');if(!btn){btn=document.createElement('button');btn.id='atlasLaunch';btn.className='atlas-launch-btn';btn.type='button';btn.textContent='ATLAS';btn.title='Abrir agente executor ATLAS';header.appendChild(btn)}btn.addEventListener('click',open);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
   window.ATLAS={open,ask:(text)=>{open();const input=$('atlasInput');input.value=String(text||'');return submit()},get status(){return busy?'busy':'ready'},getMemory:()=>memory};
 })();
