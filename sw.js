@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rebeca-2-cache-v3';
+const CACHE_NAME = 'rebeca-2-cache-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',
