@@ -593,17 +593,20 @@ function setupEventListeners() {
   });
 }
 
-// Fallback global: mantém o botão funcional mesmo se o listener não for registrado.
+// Global send handler is defined before initialization so the button never points to an undefined function.
 window.rebecaSendMessage = function() {
   const input = document.getElementById('userInput');
   const button = document.getElementById('sendButton');
-  if (!input || !button) return;
-  if (typeof sendMessage !== 'function') {
-    const status = document.getElementById('statusBar');
-    if (status) status.textContent = 'Erro ao iniciar o envio. Recarregue a página.';
+  const status = document.getElementById('statusBar');
+  if (!input || !button) {
+    if (status) status.textContent = 'Interface incompleta: atualize a página.';
     return;
   }
   if (isProcessing) return;
+  if (!input.value.trim()) {
+    input.focus();
+    return;
+  }
   sendMessage().catch(function(error) {
     showLoading(false);
     button.disabled = false;
@@ -612,5 +615,14 @@ window.rebecaSendMessage = function() {
   });
 };
 
-// Initialize app
-init();
+// Initialize safely and expose startup errors on screen.
+try {
+  init();
+} catch (error) {
+  console.error('Falha ao iniciar Rebeca:', error);
+  const status = document.getElementById('statusBar');
+  if (status) {
+    status.textContent = 'Falha ao iniciar: ' + (error.message || error);
+    status.className = 'status-bar status-error';
+  }
+}
