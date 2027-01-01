@@ -394,115 +394,131 @@ function showLoading(show) {
   }
 }
 
-// Send message
+// Send message — always release the typing indicator, even if the network hangs.
 async function sendMessage() {
   const message = userInput.value.trim();
   if (!message || isProcessing) return;
-  
-  const apiKey = localStorage.getItem(API_KEY_STORAGE);
-  if (!apiKey) {
-    showStatus('Configure sua chave API do Gemini nas configurações!', 'error');
+
+  let apiKey;
+  try {
+    apiKey = localStorage.getItem(API_KEY_STORAGE);
+  } catch (error) {
+    showStatus('Não consegui ler a chave salva neste navegador.', 'error');
     return;
   }
-  
+  if (!apiKey) {
+    showStatus('Chave Gemini não encontrada. Abra Configurações e confira se foi salva.', 'error');
+    return;
+  }
+
   userInput.value = '';
   userInput.style.height = 'auto';
-  
   chatHistory.push({ role: 'user', content: message });
   addMessageToDOM('user', message);
   saveToStorage();
-  
   showLoading(true);
-  
+
   try {
     const response = await callGeminiAPI(message, apiKey);
-    
-    showLoading(false);
-    
     chatHistory.push({ role: 'assistant', content: response });
     addMessageToDOM('assistant', response);
     saveToStorage();
-    
-    if (voiceEnabled) {
-      speak(response);
-    }
+    if (voiceEnabled) speak(response);
   } catch (error) {
-    showLoading(false);
-    showStatus('Erro: ' + error.message, 'error');
+    showStatus('Não consegui resposta: ' + (error.message || error), 'error');
     console.error('Error calling Gemini API:', error);
+  } finally {
+    showLoading(false);
   }
 }
 
-// Call Gemini API using Google's native GenerateContent endpoint
+// Call Gemini API with a hard client timeout and automatic model fallback.
+// Google AI Developers Forum has documented direct API hangs/503s on gemini-3.8-flash.
 async function callGeminiAPI(userMessage, apiKey) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 45000);
+  const models = ['gemini-3.8-flash', 'gemini-3.6-flash'];
+  const contents = chatHistory.map(msg => ({
+    role: msg.role === 'user' ? 'user' : 'model',
+    parts: [{ text: String(msg.content || '') }]
+  }));
 
-  try {
-    const contents = chatHistory.map(msg => ({
-      role: msg.role === 'user' ? 'user' : 'model',
-      parts: [{ text: String(msg.content || '') }]
-    }));
+  const requestBody = {
+    systemInstruction: {
+      parts: [{
+        text: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' +
+          (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
+      }]
+    },
+    contents,
+    generationConfig: {
+      maxOutputTokens: 4096,
+      thinkingConfig: { thinkingLevel: 'low' }
+    }
+  };
 
-    const requestBody = {
-      systemInstruction: {
-        parts: [{
-          text: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' +
-            (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
-        }]
-      },
-      contents,
-      generationConfig: {
-        maxOutputTokens: 2048
+  let lastError;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const controller = new AbortController();
+    let timeoutId;
+    try {
+      const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent';
+
+      const request = fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal
+      }).then(async response => {
+        const responseText = await response.text();
+        let data = {};
+        try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+
+        if (!response.ok) {
+          const detail = data.error && data.error.message
+            ? data.error.message
+            : (responseText || response.statusText);
+          throw new Error('Gemini ' + model + ' (' + response.status + '): ' + detail);
+        }
+
+        const parts = data.candidates && data.candidates[0] &&
+          data.candidates[0].content && data.candidates[0].content.parts;
+        const answer = Array.isArray(parts)
+          ? parts.map(part => part.text || '').join('').trim()
+          : '';
+        if (!answer) {
+          const reason = data.candidates && data.candidates[0] &&
+            data.candidates[0].finishReason;
+          throw new Error('Gemini ' + model + ' respondeu sem texto.' +
+            (reason ? ' Motivo: ' + reason : ''));
+        }
+        return answer;
+      });
+
+      const timeout = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Tempo limite: ' + model + ' não respondeu em 25 segundos.'));
+        }, 25000);
+      });
+
+      return await Promise.race([request, timeout]);
+    } catch (error) {
+      lastError = error;
+      const transient = /\((429|500|503|504)\)|Tempo limite|Failed to fetch|NetworkError/i.test(error.message || '');
+      if (i === 0 && transient) {
+        showStatus('Gemini 3.8 demorou; tentando modelo alternativo...', 'info');
+        continue;
       }
-    };
-
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-      encodeURIComponent(GEMINI_MODEL) + ':generateContent';
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey
-      },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal
-    });
-
-    const responseText = await response.text();
-    let data = {};
-    try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
-
-    if (!response.ok) {
-      const detail = data.error && data.error.message
-        ? data.error.message
-        : (responseText || response.statusText);
-      throw new Error('Google Gemini (' + response.status + '): ' + detail);
+      throw error;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
-
-    const parts = data.candidates && data.candidates[0] &&
-      data.candidates[0].content && data.candidates[0].content.parts;
-    const answer = Array.isArray(parts)
-      ? parts.map(part => part.text || '').join('').trim()
-      : '';
-
-    if (!answer) {
-      const reason = data.candidates && data.candidates[0] &&
-        data.candidates[0].finishReason;
-      throw new Error('O Gemini respondeu sem texto.' +
-        (reason ? ' Motivo: ' + reason : ' Verifique os limites e permissões da chave.'));
-    }
-
-    return answer;
-  } catch (error) {
-    if (error.name === 'AbortError') {
-      throw new Error('Tempo limite excedido após 45 segundos. Verifique a conexão.');
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeoutId);
   }
+  throw lastError || new Error('Não foi possível conectar ao Gemini.');
 }
 
 // Speech recognition
