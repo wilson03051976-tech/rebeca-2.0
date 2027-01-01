@@ -1,287 +1,564 @@
 // ============================================
-// Rebeca 2.0 — Assistente Pessoal Modular
+// Rebeca 2.0 — Assistente Pessoal com Gemini API
 // ============================================
 
-// ---------- CONFIGURAÇÃO ----------
-// Substitua AI_BACKEND_CONFIG pelos dados do seu backend de IA quando estiver pronto.
-// Exemplo: endpoint, chave (não usar chaves em produção), modelo, etc.
-// Nenhuma chave de API é necessária para o funcionamento básico local.
-const AI_BACKEND_CONFIG = {
-  // URL do seu backend de IA (ex: http://localhost:8000/api/chat)
-  endpoint: null,       // TODO: configurar endpoint do backend de IA
-  // Nome do modelo (ex: 'gpt-4', 'llama-3', etc.)
-  model: null,          // TODO: configurar modelo
-  // Headers extras para autenticação (não usar chaves em produção)
-  headers: {},
-  // Habilitar/desabilitar chamadas ao backend
-  enabled: false
-};
+const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const GEMINI_MODEL = 'gemini-2.5-flash';
+const API_KEY_STORAGE = 'rebeca_gemini_api_key';
+const CHAT_HISTORY_STORAGE = 'rebeca_chat_history';
+const MEMORY_STORAGE = 'rebeca_memory_notes';
+const VOICE_ENABLED_STORAGE = 'rebeca_voice_enabled';
 
-// ---------- ELEMENTOS DO DOM ----------
+let chatHistory = [];
+let memoryNotes = '';
+let voiceEnabled = true;
+let isProcessing = false;
+let recognition = null;
+let synthesis = window.speechSynthesis;
+
+// DOM Elements
 const chatMessages = document.getElementById('chatMessages');
-const chatPanel = document.getElementById('chatPanel');
 const userInput = document.getElementById('userInput');
-const micButton = document.getElementById('micButton');
 const sendButton = document.getElementById('sendButton');
+const micButton = document.getElementById('micButton');
 const statusBar = document.getElementById('statusBar');
 
-// ---------- HISTÓRICO LOCAL ----------
-const STORAGE_KEY = 'rebeca2_chat_history';
-const MAX_HISTORY = 100;
+// Initialize
+function init() {
+  loadFromStorage();
+  addSettingsButton();
+  renderChat();
+  setupEventListeners();
+  checkApiKey();
+}
 
-function loadHistory() {
+// Load from localStorage
+function loadFromStorage() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const messages = JSON.parse(saved);
-      messages.forEach(msg => {
-        appendMessageToDOM(msg.text, msg.sender);
-      });
+    const savedChat = localStorage.getItem(CHAT_HISTORY_STORAGE);
+    if (savedChat) chatHistory = JSON.parse(savedChat);
+    
+    const savedMemory = localStorage.getItem(MEMORY_STORAGE);
+    if (savedMemory) memoryNotes = savedMemory;
+    
+    const savedVoice = localStorage.getItem(VOICE_ENABLED_STORAGE);
+    if (savedVoice !== null) voiceEnabled = savedVoice === 'true';
+  } catch (e) {
+    console.error('Error loading from storage:', e);
+  }
+}
+
+// Save to localStorage
+function saveToStorage() {
+  try {
+    localStorage.setItem(CHAT_HISTORY_STORAGE, JSON.stringify(chatHistory));
+    localStorage.setItem(MEMORY_STORAGE, memoryNotes);
+    localStorage.setItem(VOICE_ENABLED_STORAGE, voiceEnabled.toString());
+  } catch (e) {
+    console.error('Error saving to storage:', e);
+  }
+}
+
+// Add settings button to header
+function addSettingsButton() {
+  const header = document.querySelector('.app-header');
+  if (!header) return;
+  
+  const settingsBtn = document.createElement('button');
+  settingsBtn.id = 'settingsBtn';
+  settingsBtn.className = 'settings-btn';
+  settingsBtn.title = 'Configurações';
+  settingsBtn.setAttribute('aria-label', 'Configurações');
+  settingsBtn.textContent = '⚙️';
+  settingsBtn.addEventListener('click', toggleSettingsPanel);
+  
+  const voiceToggle = document.createElement('button');
+  voiceToggle.id = 'voiceToggleBtn';
+  voiceToggle.className = 'voice-toggle-btn';
+  voiceToggle.title = voiceEnabled ? 'Desativar voz' : 'Ativar voz';
+  voiceToggle.setAttribute('aria-label', voiceEnabled ? 'Desativar voz' : 'Ativar voz');
+  voiceToggle.textContent = voiceEnabled ? '🔊' : '🔇';
+  voiceToggle.addEventListener('click', toggleVoice);
+  
+  header.appendChild(settingsBtn);
+  header.appendChild(voiceToggle);
+}
+
+// Check if API key exists
+function checkApiKey() {
+  const apiKey = localStorage.getItem(API_KEY_STORAGE);
+  if (!apiKey) {
+    showSetupMessage();
+  }
+}
+
+// Show setup message
+function showSetupMessage() {
+  const messageDiv = document.createElement('div');
+  messageDiv.className = 'setup-message';
+  messageDiv.id = 'setupMessage';
+  
+  const p1 = document.createElement('p');
+  p1.textContent = 'Bem-vindo à Rebeca 2.0!';
+  
+  const p2 = document.createElement('p');
+  p2.textContent = 'Para começar, você precisa configurar sua chave de API do Google Gemini.';
+  
+  const p3 = document.createElement('p');
+  p3.textContent = 'Crie uma chave gratuita em:';
+  
+  const link = document.createElement('a');
+  link.href = 'https://aistudio.google.com/apikey';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'https://aistudio.google.com/apikey';
+  
+  const p4 = document.createElement('p');
+  p4.textContent = 'Depois, clique no botão de configurações (⚙️) e cole sua chave.';
+  
+  messageDiv.appendChild(p1);
+  messageDiv.appendChild(p2);
+  messageDiv.appendChild(p3);
+  messageDiv.appendChild(link);
+  messageDiv.appendChild(p4);
+  
+  const chatContainer = document.querySelector('.chat-messages');
+  if (chatContainer) {
+    chatContainer.appendChild(messageDiv);
+  }
+}
+
+// Toggle settings panel
+function toggleSettingsPanel() {
+  let panel = document.getElementById('settingsPanel');
+  
+  if (panel) {
+    panel.remove();
+    return;
+  }
+  
+  panel = document.createElement('div');
+  panel.id = 'settingsPanel';
+  panel.className = 'settings-panel';
+  
+  const h3 = document.createElement('h3');
+  h3.textContent = 'Configurações';
+  panel.appendChild(h3);
+  
+  // API Key section
+  const apiKeyLabel = document.createElement('label');
+  apiKeyLabel.textContent = 'Chave API Gemini:';
+  apiKeyLabel.className = 'settings-label';
+  panel.appendChild(apiKeyLabel);
+  
+  const apiKeyInput = document.createElement('input');
+  apiKeyInput.type = 'password';
+  apiKeyInput.id = 'apiKeyInput';
+  apiKeyInput.className = 'settings-input';
+  apiKeyInput.placeholder = 'Cole sua chave API aqui';
+  apiKeyInput.value = localStorage.getItem(API_KEY_STORAGE) || '';
+  panel.appendChild(apiKeyInput);
+  
+  const saveKeyBtn = document.createElement('button');
+  saveKeyBtn.textContent = 'Salvar Chave';
+  saveKeyBtn.className = 'settings-btn-primary';
+  saveKeyBtn.addEventListener('click', saveApiKey);
+  panel.appendChild(saveKeyBtn);
+  
+  // Memory notes section
+  const memoryLabel = document.createElement('label');
+  memoryLabel.textContent = 'Notas de Memória:';
+  memoryLabel.className = 'settings-label';
+  panel.appendChild(memoryLabel);
+  
+  const memoryTextarea = document.createElement('textarea');
+  memoryTextarea.id = 'memoryTextarea';
+  memoryTextarea.className = 'settings-textarea';
+  memoryTextarea.placeholder = 'Adicione notas que a Rebeca deve lembrar...';
+  memoryTextarea.value = memoryNotes;
+  panel.appendChild(memoryTextarea);
+  
+  const saveMemoryBtn = document.createElement('button');
+  saveMemoryBtn.textContent = 'Salvar Memória';
+  saveMemoryBtn.className = 'settings-btn-primary';
+  saveMemoryBtn.addEventListener('click', saveMemory);
+  panel.appendChild(saveMemoryBtn);
+  
+  // Export/Import section
+  const exportImportDiv = document.createElement('div');
+  exportImportDiv.className = 'export-import-section';
+  
+  const exportBtn = document.createElement('button');
+  exportBtn.textContent = 'Exportar Dados';
+  exportBtn.className = 'settings-btn-secondary';
+  exportBtn.addEventListener('click', exportData);
+  
+  const importLabel = document.createElement('label');
+  importLabel.className = 'settings-file-label';
+  importLabel.textContent = 'Importar:';
+  
+  const importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.accept = '.json';
+  importInput.className = 'settings-file-input';
+  importInput.addEventListener('change', importData);
+  
+  importLabel.appendChild(importInput);
+  exportImportDiv.appendChild(exportBtn);
+  exportImportDiv.appendChild(importLabel);
+  panel.appendChild(exportImportDiv);
+  
+  // Clear chat section
+  const clearChatBtn = document.createElement('button');
+  clearChatBtn.textContent = 'Limpar Conversa';
+  clearChatBtn.className = 'settings-btn-danger';
+  clearChatBtn.addEventListener('click', clearChat);
+  panel.appendChild(clearChatBtn);
+  
+  const appContainer = document.querySelector('.app-container');
+  if (appContainer) {
+    appContainer.appendChild(panel);
+  }
+}
+
+// Save API key
+function saveApiKey() {
+  const input = document.getElementById('apiKeyInput');
+  const key = input.value.trim();
+  
+  if (key) {
+    localStorage.setItem(API_KEY_STORAGE, key);
+    showStatus('Chave API salva com sucesso!', 'success');
+    
+    // Remove setup message if exists
+    const setupMsg = document.getElementById('setupMessage');
+    if (setupMsg) setupMsg.remove();
+  } else {
+    showStatus('Por favor, insira uma chave API válida.', 'error');
+  }
+}
+
+// Save memory notes
+function saveMemory() {
+  const textarea = document.getElementById('memoryTextarea');
+  memoryNotes = textarea.value;
+  saveToStorage();
+  showStatus('Notas de memória salvas!', 'success');
+}
+
+// Export data
+function exportData() {
+  const data = {
+    chatHistory: chatHistory,
+    memoryNotes: memoryNotes,
+    exportDate: new Date().toISOString()
+  };
+  
+  const jsonString = JSON.stringify(data, null, 2);
+  const blob = new Blob([jsonString], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'rebeca-data-' + new Date().toISOString().split('T')[0] + '.json';
+  a.click();
+  
+  URL.revokeObjectURL(url);
+  showStatus('Dados exportados!', 'success');
+}
+
+// Import data
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      
+      if (data.chatHistory) {
+        chatHistory = data.chatHistory;
+      }
+      if (data.memoryNotes) {
+        memoryNotes = data.memoryNotes;
+      }
+      
+      saveToStorage();
+      renderChat();
+      showStatus('Dados importados com sucesso!', 'success');
+      
+      // Close settings panel
+      const panel = document.getElementById('settingsPanel');
+      if (panel) panel.remove();
+    } catch (err) {
+      showStatus('Erro ao importar dados: ' + err.message, 'error');
     }
-  } catch (e) {
-    console.error('Erro ao carregar histórico:', e);
+  };
+  reader.readAsText(file);
+}
+
+// Clear chat with confirmation
+function clearChat() {
+  if (confirm('Tem certeza que deseja limpar toda a conversa? Esta ação não pode ser desfeita.')) {
+    chatHistory = [];
+    saveToStorage();
+    renderChat();
+    showStatus('Conversa limpa!', 'success');
+    
+    const panel = document.getElementById('settingsPanel');
+    if (panel) panel.remove();
   }
 }
 
-function saveToHistory(text, sender) {
-  try {
-    let history = [];
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) history = JSON.parse(saved);
-    history.push({ text, sender, timestamp: Date.now() });
-    if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
-  } catch (e) {
-    console.error('Erro ao salvar histórico:', e);
+// Toggle voice
+function toggleVoice() {
+  voiceEnabled = !voiceEnabled;
+  saveToStorage();
+  
+  const btn = document.getElementById('voiceToggleBtn');
+  if (btn) {
+    btn.textContent = voiceEnabled ? '🔊' : '🔇';
+    btn.title = voiceEnabled ? 'Desativar voz' : 'Ativar voz';
   }
+  
+  showStatus(voiceEnabled ? 'Voz ativada' : 'Voz desativada', 'info');
 }
 
-function clearHistory() {
-  localStorage.removeItem(STORAGE_KEY);
+// Render chat
+function renderChat() {
   chatMessages.innerHTML = '';
-  setStatus('Histórico limpo.');
-}
-
-// ---------- RENDERIZAÇÃO DE MENSAGENS ----------
-function appendMessageToDOM(text, sender) {
-  const msgDiv = document.createElement('div');
-  msgDiv.className = 'message ' + (sender === 'user' ? 'user-message' : 'bot-message');
-  msgDiv.innerHTML = `
-    &lt;div class="message-content"&gt;
-      &lt;span class="sender"&gt;${sender === 'user' ? 'Você' : 'Rebeca'}&lt;/span&gt;
-      &lt;p&gt;${escapeHtml(text)}&lt;/p&gt;
-    &lt;/div&gt;
-  `;
-  chatMessages.appendChild(msgDiv);
+  
+  chatHistory.forEach(msg => {
+    addMessageToDOM(msg.role, msg.content);
+  });
+  
   scrollToBottom();
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+// Add message to DOM
+function addMessageToDOM(role, content) {
+  const messageDiv = document.createElement('div');
+  messageDiv.className = role === 'user' ? 'message user-message' : 'message bot-message';
+  
+  const contentDiv = document.createElement('div');
+  contentDiv.className = 'message-content';
+  
+  const senderSpan = document.createElement('span');
+  senderSpan.className = 'sender';
+  senderSpan.textContent = role === 'user' ? 'Você' : 'Rebeca';
+  
+  const contentP = document.createElement('p');
+  contentP.textContent = content;
+  
+  contentDiv.appendChild(senderSpan);
+  contentDiv.appendChild(contentP);
+  messageDiv.appendChild(contentDiv);
+  chatMessages.appendChild(messageDiv);
+  
+  scrollToBottom();
 }
 
-function scrollToBottom() {
-  chatPanel.scrollTop = chatPanel.scrollHeight;
+// Show status
+function showStatus(message, type = 'info') {
+  statusBar.textContent = message;
+  statusBar.className = 'status-bar status-' + type;
+  
+  setTimeout(() => {
+    statusBar.textContent = '';
+    statusBar.className = 'status-bar';
+  }, 3000);
 }
 
-function setStatus(msg) {
-  statusBar.textContent = msg;
-  setTimeout(() => { statusBar.textContent = ''; }, 3000);
+// Show loading
+function showLoading(show) {
+  isProcessing = show;
+  sendButton.disabled = show;
+  micButton.disabled = show;
+  
+  if (show) {
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'loading-message';
+    loadingDiv.id = 'loadingIndicator';
+    loadingDiv.textContent = 'Rebeca está digitando...';
+    chatMessages.appendChild(loadingDiv);
+    scrollToBottom();
+  } else {
+    const loadingDiv = document.getElementById('loadingIndicator');
+    if (loadingDiv) loadingDiv.remove();
+  }
 }
 
-// ---------- SÍNTESE DE VOZ (Speech Synthesis) ----------
-const synth = window.speechSynthesis;
-let voiceEnabled = true;
-
-function speak(text) {
-  if (!synth || !voiceEnabled) return;
-  synth.cancel(); // Interrompe fala anterior
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'pt-BR';
-  utterance.rate = 1.0;
-  utterance.pitch = 1.0;
-  // Tentar selecionar voz em português
-  const voices = synth.getVoices();
-  const ptVoice = voices.find(v => v.lang.startsWith('pt'));
-  if (ptVoice) utterance.voice = ptVoice;
-  synth.speak(utterance);
+// Send message
+async function sendMessage() {
+  const message = userInput.value.trim();
+  if (!message || isProcessing) return;
+  
+  const apiKey = localStorage.getItem(API_KEY_STORAGE);
+  if (!apiKey) {
+    showStatus('Configure sua chave API do Gemini nas configurações!', 'error');
+    return;
+  }
+  
+  userInput.value = '';
+  userInput.style.height = 'auto';
+  
+  chatHistory.push({ role: 'user', content: message });
+  addMessageToDOM('user', message);
+  saveToStorage();
+  
+  showLoading(true);
+  
+  try {
+    const response = await callGeminiAPI(message, apiKey);
+    
+    showLoading(false);
+    
+    chatHistory.push({ role: 'assistant', content: response });
+    addMessageToDOM('assistant', response);
+    saveToStorage();
+    
+    if (voiceEnabled) {
+      speak(response);
+    }
+  } catch (error) {
+    showLoading(false);
+    showStatus('Erro: ' + error.message, 'error');
+    console.error('Error calling Gemini API:', error);
+  }
 }
 
-// Carregar vozes disponíveis
-if (synth) {
-  synth.onvoiceschanged = () => synth.getVoices();
+// Call Gemini API
+async function callGeminiAPI(userMessage, apiKey) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  
+  try {
+    const messages = [
+      {
+        role: 'system',
+        content: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' + (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
+      },
+      ...chatHistory.slice(0, -1).map(msg => ({
+        role: msg.role === 'user' ? 'user' : 'assistant',
+        content: msg.content
+      }))
+    ];
+    
+    const response = await fetch(GEMINI_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
+      body: JSON.stringify({
+        model: GEMINI_MODEL,
+        messages: messages
+      }),
+      signal: controller.signal
+    });
+    
+    clearTimeout(timeoutId);
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || 'Erro ' + response.status + ': ' + response.statusText);
+    }
+    
+    const data = await response.json();
+    
+    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+      throw new Error('Resposta inválida da API');
+    }
+    
+    return data.choices[0].message.content;
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error.name === 'AbortError') {
+      throw new Error('Tempo limite excedido. Verifique sua conexão.');
+    }
+    throw error;
+  }
 }
 
-// ---------- RECONHECIMENTO DE VOZ (Web Speech API) ----------
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognition = null;
-let isRecording = false;
-
-if (SpeechRecognition) {
+// Speech recognition
+function initSpeechRecognition() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    micButton.style.display = 'none';
+    return;
+  }
+  
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new SpeechRecognition();
   recognition.lang = 'pt-BR';
   recognition.continuous = false;
   recognition.interimResults = false;
-
-  recognition.onstart = () => {
-    isRecording = true;
+  
+  recognition.onstart = function() {
     micButton.classList.add('recording');
-    setStatus('Ouvindo...');
+    showStatus('Ouvindo...', 'info');
   };
-
-  recognition.onresult = (event) => {
+  
+  recognition.onresult = function(event) {
     const transcript = event.results[0][0].transcript;
     userInput.value = transcript;
-    setStatus('Reconhecido: ' + transcript);
-    // Processar automaticamente após reconhecimento
-    setTimeout(() => sendMessage(), 500);
+    micButton.classList.remove('recording');
   };
-
-  recognition.onerror = (event) => {
-    console.error('Erro no reconhecimento de voz:', event.error);
-    setStatus('Erro no microfone: ' + event.error);
-    stopRecording();
+  
+  recognition.onerror = function(event) {
+    console.error('Speech recognition error:', event.error);
+    micButton.classList.remove('recording');
+    showStatus('Erro no reconhecimento de voz: ' + event.error, 'error');
   };
-
-  recognition.onend = () => {
-    stopRecording();
+  
+  recognition.onend = function() {
+    micButton.classList.remove('recording');
   };
 }
 
-function stopRecording() {
-  isRecording = false;
-  micButton.classList.remove('recording');
-}
-
-function toggleMic() {
-  if (!recognition) {
-    setStatus('Reconhecimento de voz não suportado neste navegador.');
-    return;
+// Speech synthesis
+function speak(text) {
+  if (!synthesis) return;
+  
+  synthesis.cancel();
+  
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'pt-BR';
+  utterance.rate = 0.9;
+  utterance.pitch = 1;
+  
+  // Try to find Portuguese voice
+  const voices = synthesis.getVoices();
+  const ptVoice = voices.find(v => v.lang.startsWith('pt'));
+  if (ptVoice) {
+    utterance.voice = ptVoice;
   }
-  if (isRecording) {
-    recognition.stop();
-    stopRecording();
-  } else {
-    try {
+  
+  synthesis.speak(utterance);
+}
+
+// Setup event listeners
+function setupEventListeners() {
+  sendButton.addEventListener('click', sendMessage);
+  
+  userInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  
+  userInput.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = this.scrollHeight + 'px';
+  });
+  
+  micButton.addEventListener('click', function() {
+    if (recognition) {
       recognition.start();
-    } catch (e) {
-      setStatus('Erro ao iniciar microfone.');
     }
-  }
+  });
 }
 
-// ---------- ENVIO DE MENSAGEM ----------
-function sendMessage() {
-  const text = userInput.value.trim();
-  if (!text) return;
-
-  // Adicionar mensagem do usuário
-  appendMessageToDOM(text, 'user');
-  saveToHistory(text, 'user');
-  userInput.value = '';
-
-  // Gerar resposta
-  processMessage(text);
-}
-
-// ---------- PROCESSAMENTO DA MENSAGEM ----------
-async function processMessage(text) {
-  // Placeholder de configuração do backend de IA
-  // Quando AI_BACKEND_CONFIG.enabled for true e endpoint estiver configurado,
-  // a mensagem será enviada ao backend para processamento com IA.
-  if (AI_BACKEND_CONFIG.enabled && AI_BACKEND_CONFIG.endpoint) {
-    try {
-      const response = await fetch(AI_BACKEND_CONFIG.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...AI_BACKEND_CONFIG.headers
-        },
-        body: JSON.stringify({
-          message: text,
-          model: AI_BACKEND_CONFIG.model,
-          history: getRecentHistory()
-        })
-      });
-      const data = await response.json();
-      const reply = data.reply || data.message || 'Desculpe, não consegui processar sua mensagem.';
-      appendMessageToDOM(reply, 'bot');
-      saveToHistory(reply, 'bot');
-      speak(reply);
-      return;
-    } catch (error) {
-      console.error('Erro ao conectar ao backend de IA:', error);
-      setStatus('Erro ao conectar ao backend. Usando resposta local.');
-    }
-  }
-
-  // Resposta local (fallback sem backend de IA)
-  const reply = generateLocalReply(text);
-  setTimeout(() => {
-    appendMessageToDOM(reply, 'bot');
-    saveToHistory(reply, 'bot');
-    speak(reply);
-  }, 600);
-}
-
-function getRecentHistory() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const history = JSON.parse(saved);
-      return history.slice(-10).map(m => ({ role: m.sender === 'user' ? 'user' : 'assistant', content: m.text }));
-    }
-  } catch (e) {}
-  return [];
-}
-
-function generateLocalReply(text) {
-  const lower = text.toLowerCase();
-  if (lower.includes('oi') || lower.includes('olá') || lower.includes('ola')) {
-    return 'Olá! Como posso ajudar você hoje?';
-  }
-  if (lower.includes('tudo bem') || lower.includes('como vai')) {
-    return 'Estou bem, obrigada por perguntar! E você?';
-  }
-  if (lower.includes('seu nome') || lower.includes('quem é você') || lower.includes('quem e voce')) {
-    return 'Eu sou a Rebeca 2.0, sua assistente pessoal modular.';
-  }
-  if (lower.includes('hora') || lower.includes('horas')) {
-    const agora = new Date();
-    return 'Agora são ' + agora.getHours() + ':' + String(agora.getMinutes()).padStart(2, '0') + '.';
-  }
-  if (lower.includes('data') || lower.includes('dia é')) {
-    const agora = new Date();
-    return 'Hoje é ' + agora.toLocaleDateString('pt-BR') + '.';
-  }
-  if (lower.includes('obrigado') || lower.includes('obrigada')) {
-    return 'De nada! Estou aqui para ajudar.';
-  }
-  if (lower.includes('tchau') || lower.includes('até') || lower.includes('adeus')) {
-    return 'Até logo! Cuide-se.';
-  }
-  return 'Entendi. Para uma resposta mais completa, conecte um backend de IA na configuração. Por enquanto, posso ajudar com horários, datas e conversas básicas.';
-}
-
-// ---------- EVENT LISTENERS ----------
-sendButton.addEventListener('click', sendMessage);
-micButton.addEventListener('click', toggleMic);
-
-userInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    sendMessage();
-  }
-});
-
-// Auto-resize textarea
-userInput.addEventListener('input', function() {
-  this.style.height = 'auto';
-  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-});
-
-// ---------- INICIALIZAÇÃO ----------
-loadHistory();
-setStatus('Rebeca 2.0 pronta. Digite ou fale algo!');
+// Initialize app
+init();
