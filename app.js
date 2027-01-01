@@ -439,7 +439,7 @@ async function callGeminiAPI(userMessage, apiKey) {
         role: 'system',
         content: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' + (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
       },
-      ...chatHistory.slice(0, -1).map(msg => ({
+      ...chatHistory.map(msg => ({
         role: msg.role === 'user' ? 'user' : 'assistant',
         content: msg.content
       }))
