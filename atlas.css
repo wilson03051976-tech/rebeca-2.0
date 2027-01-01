@@ -1,0 +1,19 @@
+/* ATLAS — núcleo visual independente integrado à Rebeca 2.0 */
+.atlas-launch-btn{border:0;border-radius:999px;padding:9px 13px;background:#172554;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+.atlas-panel{position:absolute;inset:0;z-index:90;background:#f8fafc;display:flex;flex-direction:column;color:#172033}
+.atlas-topbar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#172554;color:#fff}
+.atlas-topbar h2{font-size:1.05rem;flex:1}.atlas-topbar small{display:block;opacity:.8;font-size:.72rem}
+.atlas-close{border:0;background:#ffffff22;color:#fff;border-radius:8px;padding:8px 11px;font-size:1rem}
+.atlas-meta{padding:8px 14px;background:#e2e8f0;font-size:.78rem;color:#334155}
+.atlas-log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.atlas-msg{max-width:90%;padding:11px 13px;border-radius:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.atlas-msg.user{align-self:flex-end;background:#334155;color:#fff}
+.atlas-msg.agent{align-self:flex-start;background:#e2e8f0;color:#172033}
+.atlas-msg.system{align-self:center;background:#fef3c7;color:#78350f;font-size:.82rem;max-width:100%}
+.atlas-controls{padding:10px 12px;border-top:1px solid #cbd5e1;background:#fff}
+.atlas-entry{display:flex;gap:8px;align-items:flex-end}
+.atlas-entry textarea{flex:1;min-width:0;resize:vertical;max-height:120px;border:1px solid #cbd5e1;border-radius:16px;padding:10px;font:inherit}
+.atlas-entry button,.atlas-actions button{border:0;border-radius:12px;padding:11px 13px;background:#172554;color:white;font-weight:600}
+.atlas-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.atlas-actions button.secondary{background:#e2e8f0;color:#172033}
+.atlas-busy{opacity:.7;pointer-events:none}
