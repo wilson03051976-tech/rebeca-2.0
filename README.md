@@ -1,65 +1,94 @@
 # Rebeca 2.0
 
-Assistente pessoal modular com interface web, voz e autonomia controlada.
+Assistente pessoal em português (pt-BR) com interface web, integração com a API do Google Gemini, voz e memória persistente local.
 
-## Sobre o Projeto
+## ⚠️ Importante — leia antes de usar
 
-Rebeca 2.0 é uma assistente pessoal leve e modular, construída como uma aplicação web mobile-first com suporte a PWA (Progressive Web App). O projeto foi desenvolvido em português e oferece uma interface de chat com recursos de voz.
+A Rebeca 2.0 **não funciona sozinha** por padrão. Ela **não possui chave de API embutida** e **não é um agente autônomo que roda em segundo plano**. Cada usuário precisa:
 
-## Funcionalidades
+1. Criar sua **própria chave de API gratuita** do Google AI Studio.
+2. Salvar essa chave no **localStorage do navegador** (ela nunca é enviada para servidores da Rebeca, apenas para a API do Google).
+3. Interagir ativamente: a Rebeca responde a mensagens que você envia; ela não inicia ações nem conversa sozinha.
 
-- **Interface de Chat**: Painel de mensagens responsivo e mobile-first
-- **Reconhecimento de Voz**: Botão de microfone usando Web Speech API (quando disponível no navegador)
-- **Síntese de Voz**: Respostas faladas usando Speech Synthesis API
-- **Histórico Local**: Chat salvo localmente via localStorage (até 100 mensagens)
-- **Backend de IA Configurável**: Placeholder claro para conectar um backend de IA futuramente
-- **Sem Dependências Pagas**: Nenhuma chave de API, serviço pago ou dependência externa paga
+A **quota gratuita** de uso do modelo Gemini é definida e controlada pelo **Google**, e não pela Rebeca. Limites, preços e mudanças de disponibilidade são de responsabilidade do Google.
 
-## Estrutura do Projeto
+## ✨ Recursos
+
+- 💬 Chat em português (pt-BR) com o modelo **Gemini 2.5 Flash** via API oficial (`https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`).
+- 🔑 Chave de API salva localmente no navegador (localStorage), editável pelo botão de **Configurações (⚙️)** no cabeçalho.
+- 🧠 **Notas de memória** persistentes e editáveis que são enviadas ao modelo a cada mensagem.
+- 🗨️ **Histórico de conversa** persistente no localStorage, com opção de limpar (com confirmação).
+- 📤📥 **Exportar/Importar** memória e histórico em JSON.
+- 🎤 **Reconhecimento de voz** (Web Speech API, `pt-BR`) pelo botão do microfone.
+- 🔊 **Síntese de voz** em português com seleção automática de voz pt, com botão de ligar/desligar.
+- ⏱️ Timeout de rede (30s), tratamento de erros HTTP e estados de carregamento.
+- 📱 Interface responsiva (mobile-friendly).
+- 🔒 Renderização segura do DOM usando `textContent` (sem `innerHTML` com conteúdo do usuário).
+
+## 🚀 Configuração (obrigatória)
+
+### 1. Crie sua chave de API do Gemini
+
+- Acesse **https://aistudio.google.com/apikey** (conta Google necessária).
+- Clique em **"Create API key"** e siga os passos.
+- Copie a chave gerada. A quota gratuita é controlada pelo Google; consulte a página do AI Studio para os limites vigentes.
+
+### 2. Configure a Rebeca
+
+1. Abra o site publicado (GitHub Pages) ou execute localmente.
+2. Clique no botão **⚙️ (Configurações)** no cabeçalho.
+3. Cole a chave API no campo **"Chave API Gemini"** e clique em **"Salvar Chave"**.
+4. A chave fica salva apenas no **localStorage do seu navegador**. Nunca é hardcoded nem compartilhada.
+
+Se nenhuma chave for salva, a Rebeca mostra uma mensagem de configuração com link direto para criar a chave.
+
+### 3. (Opcional) Notas de memória
+
+No painel de configurações, adicione notas na área **"Notas de Memória"**. Essas notas são enviadas ao Gemini como contexto do sistema em cada conversa.
+
+## 💻 Execução local
+
+Não há build nem dependências. Basta servir os arquivos estáticos:
+
+```bash
+# Opção 1: Python
+python3 -m http.server 8000
+
+# Opção 2: Node
+npx serve .
+```
+
+Depois abra `http://localhost:8000` no navegador.
+
+> Observação: o reconhecimento de voz (Web Speech API) e o registro do service worker exigem **HTTPS** ou `localhost`.
+
+## 🌐 Deploy (GitHub Pages)
+
+O repositório já usa GitHub Pages a partir da branch `main` (pasta raiz). Qualquer commit na `main` republica o site automaticamente em:
 
 ```
-rebeca-2.0/
-├── index.html      # Interface principal
-├── style.css       # Estilos mobile-first
-├── app.js          # Lógica do chat, voz e histórico
-└── README.md       # Este arquivo
+https://wilson03051976-tech.github.io/rebeca-2.0/
 ```
 
-## Como Usar
+## 📁 Estrutura
 
-1. Abra o `index.html` em um navegador moderno
-2. Digite mensagens no campo de texto ou use o botão de microfone para falar
-3. As respostas são exibidas no painel de chat e faladas em voz alta (se disponível)
-4. O histórico é salvo automaticamente no localStorage do navegador
+| Arquivo | Descrição |
+|---|---|
+| `index.html` | Página principal (lang pt-BR, PWA manifest, registro do service worker) |
+| `app.js` | Lógica da aplicação: Gemini API, voz, memória, configurações |
+| `style.css` | Estilos mobile-first |
+| `manifest.webmanifest` | Manifest PWA |
+| `sw.js` | Service worker para cache offline dos assets |
+| `icon.svg` | Ícone do aplicativo |
 
-## Configuração do Backend de IA
+## 🔐 Privacidade
 
-Para conectar um backend de IA, edite o arquivo `app.js` e configure o objeto `AI_BACKEND_CONFIG`:
+- A chave de API, o histórico de conversa e as notas de memória ficam **somente no seu navegador** (localStorage).
+- As mensagens são enviadas diretamente do seu navegador para a API do Google (`generativelanguage.googleapis.com`).
+- Exporte seus dados pelo painel de configurações para backup ou limpeza.
 
-```javascript
-const AI_BACKEND_CONFIG = {
-  endpoint: 'http://seu-backend.com/api/chat',  // URL do seu backend
-  model: 'nome-do-modelo',                       // Nome do modelo de IA
-  headers: {},                                    // Headers extras (sem chaves em produção)
-  enabled: true                                   // Habilitar chamadas ao backend
-};
-```
+## ⚠️ Limitações conhecidas
 
-Enquanto o backend não estiver configurado, a assistente responde localmente com mensagens básicas.
-
-## Requisitos
-
-- Navegador moderno com suporte a ES6+
-- Para reconhecimento de voz: Chrome, Edge ou Safari (Web Speech API)
-- Para síntese de voz: Navegadores com suporte a Speech Synthesis API
-- Sem necessidade de servidor para funcionamento básico
-
-## Notas
-
-- A identidade visual (avatar) da Rebeca será adicionada em versão futura
-- Nenhuma informação de conta, chave de API ou serviço pago é necessária
-- O projeto é 100% client-side e funciona sem servidor
-
-## Licença
-
-Este projeto é de uso pessoal e educacional.
+- A Rebeca **não executa tarefas de fundo**: ela só responde quando você envia uma mensagem.
+- A quota gratuita do Gemini é controlada pelo **Google** e pode mudar a qualquer momento.
+- O reconhecimento de voz depende do suporte do navegador (funciona melhor no Chrome/Edge).
