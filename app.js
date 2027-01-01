@@ -559,7 +559,19 @@ function speak(text) {
 
 // Setup event listeners
 function setupEventListeners() {
-  sendButton.addEventListener('click', sendMessage);
+  if (!sendButton || !userInput || !statusBar) {
+    console.error('Rebeca: elementos da tela não encontrados.', {sendButton, userInput, statusBar});
+    return;
+  }
+  sendButton.addEventListener('click', function(event) {
+    event.preventDefault();
+    showStatus('Botão Enviar acionado. Processando...', 'info');
+    sendMessage().catch(function(error) {
+      showLoading(false);
+      showStatus('Falha ao enviar: ' + (error.message || error), 'error');
+      console.error('Falha no envio:', error);
+    });
+  });
   
   userInput.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
