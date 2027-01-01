@@ -2,7 +2,6 @@
 // Rebeca 2.0 — Assistente Pessoal com Gemini API
 // ============================================
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const GEMINI_MODEL = 'gemini-3.8-flash';
 const API_KEY_STORAGE = 'rebeca_gemini_api_key';
 const CHAT_HISTORY_STORAGE = 'rebeca_chat_history';
@@ -435,22 +434,17 @@ async function sendMessage() {
 // Call Gemini API with a hard client timeout and automatic model fallback.
 // Google AI Developers Forum has documented direct API hangs/503s on gemini-3.8-flash.
 async function callGeminiAPI(userMessage, apiKey) {
-  const models = ['gemini-3.8-flash', 'gemini-3.6-flash'];
-  // Gemini REST requires alternating user/model turns. Failed sends can leave
-  // consecutive user entries in localStorage, so merge adjacent same-role turns.
+  const model = GEMINI_MODEL;
+  // Keep the native Gemini generateContent format end-to-end.
   const contents = [];
   for (const msg of chatHistory) {
     const role = msg.role === 'user' ? 'user' : 'model';
     const value = String(msg.content || '').trim();
     if (!value) continue;
     const previous = contents[contents.length - 1];
-    if (previous && previous.role === role) {
-      previous.parts.push({ text: value });
-    } else {
-      contents.push({ role, parts: [{ text: value }] });
-    }
+    if (previous && previous.role === role) previous.parts.push({ text: value });
+    else contents.push({ role, parts: [{ text: value }] });
   }
-  // A conversation must start with a user turn.
   while (contents.length && contents[0].role !== 'user') contents.shift();
   if (!contents.length || contents[contents.length - 1].role !== 'user') {
     contents.push({ role: 'user', parts: [{ text: String(userMessage || '') }] });
@@ -460,7 +454,7 @@ async function callGeminiAPI(userMessage, apiKey) {
     systemInstruction: {
       parts: [{
         text: 'Você é Rebeca 2.0, uma assistente pessoal útil e amigável que fala português brasileiro.' +
-          (memoryNotes ? '\n\nNotas de memória:\n' + memoryNotes : '')
+          (memoryNotes ? '\\n\\nNotas de memória:\\n' + memoryNotes : '')
       }]
     },
     contents,
@@ -471,14 +465,14 @@ async function callGeminiAPI(userMessage, apiKey) {
   };
 
   let lastError;
-  for (let i = 0; i < models.length; i++) {
-    const model = models[i];
+  // Retry only transient failures (network, timeout, 429 and 5xx), with
+  // short exponential backoff. Do not switch to an unverified model name.
+  for (let attempt = 0; attempt < 3; attempt++) {
     const controller = new AbortController();
     let timeoutId;
     try {
       const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
         encodeURIComponent(model) + ':generateContent';
-
       const request = fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -491,44 +485,38 @@ async function callGeminiAPI(userMessage, apiKey) {
         const responseText = await response.text();
         let data = {};
         try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
-
         if (!response.ok) {
           const detail = data.error && data.error.message
-            ? data.error.message
-            : (responseText || response.statusText);
-          throw new Error('Gemini ' + model + ' (' + response.status + '): ' + detail);
+            ? data.error.message : (responseText || response.statusText);
+          const requestId = response.headers.get('x-goog-request-id');
+          throw new Error('Gemini (' + response.status + '): ' + detail +
+            (requestId ? ' [ID ' + requestId + ']' : ''));
         }
-
         const parts = data.candidates && data.candidates[0] &&
           data.candidates[0].content && data.candidates[0].content.parts;
         const answer = Array.isArray(parts)
-          ? parts.map(part => part.text || '').join('').trim()
-          : '';
+          ? parts.map(part => part.text || '').join('').trim() : '';
         if (!answer) {
           const reason = data.candidates && data.candidates[0] &&
             data.candidates[0].finishReason;
-          throw new Error('Gemini ' + model + ' respondeu sem texto.' +
+          throw new Error('Gemini respondeu sem texto.' +
             (reason ? ' Motivo: ' + reason : ''));
         }
         return answer;
       });
-
       const timeout = new Promise((_, reject) => {
         timeoutId = setTimeout(() => {
           controller.abort();
-          reject(new Error('Tempo limite: ' + model + ' não respondeu em 25 segundos.'));
-        }, 25000);
+          reject(new Error('Tempo limite: Gemini não respondeu em 20 segundos.'));
+        }, 20000);
       });
-
       return await Promise.race([request, timeout]);
     } catch (error) {
       lastError = error;
-      const transient = /\((429|500|503|504)\)|Tempo limite|Failed to fetch|NetworkError/i.test(error.message || '');
-      if (i === 0 && transient) {
-        showStatus('Gemini 3.8 demorou; tentando modelo alternativo...', 'info');
-        continue;
-      }
-      throw error;
+      const transient = /\\((408|429|500|502|503|504)\\)|Tempo limite|Failed to fetch|NetworkError|Load failed/i.test(error.message || '');
+      if (!transient || attempt === 2) throw error;
+      showStatus('Conexão instável; nova tentativa ' + (attempt + 2) + ' de 3...', 'info');
+      await new Promise(resolve => setTimeout(resolve, 1200 * Math.pow(2, attempt)));
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
     }
