@@ -3,7 +3,7 @@
 // ============================================
 
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.8-flash';
 const API_KEY_STORAGE = 'rebeca_gemini_api_key';
 const CHAT_HISTORY_STORAGE = 'rebeca_chat_history';
 const MEMORY_STORAGE = 'rebeca_memory_notes';
