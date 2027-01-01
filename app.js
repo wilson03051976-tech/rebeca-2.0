@@ -2,7 +2,7 @@
 // Rebeca 2.0 — Assistente Pessoal com Gemini API
 // ============================================
 
-const GEMINI_MODEL = 'gemini-3.8-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const API_KEY_STORAGE = 'rebeca_gemini_api_key';
 const CHAT_HISTORY_STORAGE = 'rebeca_chat_history';
 const MEMORY_STORAGE = 'rebeca_memory_notes';
@@ -472,7 +472,7 @@ async function callGeminiAPI(userMessage, apiKey) {
     },
     contents,
     generationConfig: {
-      maxOutputTokens: 4096,
+      maxOutputTokens: 2048,
       thinkingConfig: { thinkingLevel: 'low' }
     }
   };
@@ -480,7 +480,7 @@ async function callGeminiAPI(userMessage, apiKey) {
   let lastError;
   // Retry only transient failures (network, timeout, 429 and 5xx), with
   // short exponential backoff. Do not switch to an unverified model name.
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     let timeoutId;
     try {
@@ -520,15 +520,15 @@ async function callGeminiAPI(userMessage, apiKey) {
       const timeout = new Promise((_, reject) => {
         timeoutId = setTimeout(() => {
           controller.abort();
-          reject(new Error('Tempo limite: Gemini não respondeu em 60 segundos.'));
-        }, 60000);
+          reject(new Error('Tempo limite: o Gemini não respondeu em 25 segundos. Verifique a disponibilidade da API e tente novamente.'));
+        }, 25000);
       });
       return await Promise.race([request, timeout]);
     } catch (error) {
       lastError = error;
       const transient = /\((408|429|500|502|503|504)\)|Tempo limite|Failed to fetch|NetworkError|Load failed/i.test(error.message || '');
-      if (!transient || attempt === 2) throw error;
-      showStatus('Conexão instável; nova tentativa ' + (attempt + 2) + ' de 3...', 'info');
+      if (!transient || attempt === 1) throw error;
+      showStatus('Conexão instável; nova tentativa ' + (attempt + 2) + ' de 2...', 'info');
       await new Promise(resolve => setTimeout(resolve, 1200 * Math.pow(2, attempt)));
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
