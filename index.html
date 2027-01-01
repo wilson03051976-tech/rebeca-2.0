@@ -1,70 +1,70 @@
-&lt;!DOCTYPE html&gt;
-&lt;html lang="pt-BR"&gt;
-&lt;head&gt;
-    &lt;meta charset="UTF-8"&gt;
-    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
-    &lt;meta name="description" content="Rebeca 2.0 — assistente pessoal modular com interface web, voz e autonomia controlada"&gt;
-    &lt;meta name="theme-color" content="#6c5ce7"&gt;
-    &lt;link rel="manifest" href="manifest.webmanifest"&gt;
-    &lt;link rel="icon" href="icon.svg" type="image/svg+xml"&gt;
-    &lt;link rel="apple-touch-icon" href="icon.svg"&gt;
-    &lt;title&gt;Rebeca 2.0 — Assistente Pessoal&lt;/title&gt;
-    &lt;link rel="stylesheet" href="style.css"&gt;
-&lt;/head&gt;
-&lt;body&gt;
-&lt;div class="app-container"&gt;
-&lt;header class="app-header"&gt;
-&lt;div class="rebeca-avatar" role="img" aria-label="Avatar da Rebeca" title="Rebeca"&gt;
-&lt;svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"&gt;
-&lt;circle cx="32" cy="32" r="32" fill="#ede7f6"/&gt;
-&lt;path d="M32 5.5C19.5 5.5 12.5 14.5 12.5 26.5c0 8.5 1.5 16 4 22h31c2.5-6 4-13.5 4-22C51.5 14.5 44.5 5.5 32 5.5z" fill="#3e2723"/&gt;
-&lt;rect x="28.5" y="36" width="7" height="12" rx="3.5" fill="#f0c8a0"/&gt;
-&lt;path d="M6 64c2-13 13-19 26-19s24 6 26 19z" fill="#7e57c2"/&gt;
-&lt;path d="M25 45.5c2 4.5 4.3 7 7 7s5-2.5 7-7c-2.2 1.4-4.5 2.1-7 2.1s-4.8-.7-7-2.1z" fill="#5e35b1"/&gt;
-&lt;ellipse cx="32" cy="26" rx="10.5" ry="11.5" fill="#f6d7b0"/&gt;
-&lt;path d="M21.5 24C21.5 15 26 9.5 32 9.5S42.5 15 42.5 24c-2.5-5-6-7.3-10.5-7.3S24 19 21.5 24z" fill="#4e342e"/&gt;
-&lt;path d="M25.8 22.6q2.4-1.4 4.8 0" stroke="#4e342e" stroke-width="1.1" fill="none" stroke-linecap="round"/&gt;
-&lt;path d="M33.4 22.6q2.4-1.4 4.8 0" stroke="#4e342e" stroke-width="1.1" fill="none" stroke-linecap="round"/&gt;
-&lt;circle cx="28.2" cy="26.4" r="1.6" fill="#3e2723"/&gt;
-&lt;circle cx="35.8" cy="26.4" r="1.6" fill="#3e2723"/&gt;
-&lt;path d="M28.8 32.2c1 1.6 2.1 2.4 3.2 2.4s2.2-.8 3.2-2.4" stroke="#b0563d" stroke-width="1.5" fill="none" stroke-linecap="round"/&gt;
-&lt;circle cx="24.6" cy="30.2" r="2" fill="#f8bbd0" opacity="0.65"/&gt;
-&lt;circle cx="39.4" cy="30.2" r="2" fill="#f8bbd0" opacity="0.65"/&gt;
-&lt;/svg&gt;
-&lt;/div&gt;
-&lt;h1&gt;Rebeca 2.0&lt;/h1&gt;
-&lt;p class="subtitle"&gt;Assistente Pessoal Modular&lt;/p&gt;
-&lt;/header&gt;
-&lt;main class="chat-panel" id="chatPanel"&gt;
-&lt;div class="chat-messages" id="chatMessages"&gt;
-&lt;div class="message bot-message"&gt;
-&lt;div class="message-content"&gt;
-&lt;span class="sender"&gt;Rebeca&lt;/span&gt;
-&lt;p&gt;Olá! Sou a Rebeca 2.0, sua assistente pessoal. Como posso ajudar?&lt;/p&gt;
-&lt;/div&gt;
-&lt;/div&gt;
-&lt;/div&gt;
-&lt;/main&gt;
-&lt;footer class="input-area"&gt;
-&lt;div class="input-container"&gt;
-&lt;textarea id="userInput" placeholder="Digite sua mensagem..." rows="1"&gt;&lt;/textarea&gt;
-&lt;button id="micButton" class="mic-btn" title="Falar" aria-label="Microfone"&gt;
-&lt;svg viewBox="0 0 24 24" width="24" height="24"&gt;
-&lt;path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/&gt;
-&lt;path fill="currentColor" d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/&gt;
-&lt;/svg&gt;
-&lt;/button&gt;
-&lt;button id="sendButton" class="send-btn" title="Enviar" aria-label="Enviar"&gt;
-&lt;svg viewBox="0 0 24 24" width="24" height="24"&gt;
-&lt;path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/&gt;
-&lt;/svg&gt;
-&lt;/button&gt;
-&lt;/div&gt;
-&lt;div class="status-bar" id="statusBar"&gt;&lt;/div&gt;
-&lt;/footer&gt;
-&lt;/div&gt;
-&lt;script src="app.js"&gt;&lt;/script&gt;
-&lt;script&gt;
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Rebeca 2.0 — assistente pessoal modular com interface web, voz e autonomia controlada">
+    <meta name="theme-color" content="#6c5ce7">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <title>Rebeca 2.0 — Assistente Pessoal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-container">
+<header class="app-header">
+<div class="rebeca-avatar" role="img" aria-label="Avatar da Rebeca" title="Rebeca">
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<circle cx="32" cy="32" r="32" fill="#ede7f6"/>
+<path d="M32 5.5C19.5 5.5 12.5 14.5 12.5 26.5c0 8.5 1.5 16 4 22h31c2.5-6 4-13.5 4-22C51.5 14.5 44.5 5.5 32 5.5z" fill="#3e2723"/>
+<rect x="28.5" y="36" width="7" height="12" rx="3.5" fill="#f0c8a0"/>
+<path d="M6 64c2-13 13-19 26-19s24 6 26 19z" fill="#7e57c2"/>
+<path d="M25 45.5c2 4.5 4.3 7 7 7s5-2.5 7-7c-2.2 1.4-4.5 2.1-7 2.1s-4.8-.7-7-2.1z" fill="#5e35b1"/>
+<ellipse cx="32" cy="26" rx="10.5" ry="11.5" fill="#f6d7b0"/>
+<path d="M21.5 24C21.5 15 26 9.5 32 9.5S42.5 15 42.5 24c-2.5-5-6-7.3-10.5-7.3S24 19 21.5 24z" fill="#4e342e"/>
+<path d="M25.8 22.6q2.4-1.4 4.8 0" stroke="#4e342e" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+<path d="M33.4 22.6q2.4-1.4 4.8 0" stroke="#4e342e" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+<circle cx="28.2" cy="26.4" r="1.6" fill="#3e2723"/>
+<circle cx="35.8" cy="26.4" r="1.6" fill="#3e2723"/>
+<path d="M28.8 32.2c1 1.6 2.1 2.4 3.2 2.4s2.2-.8 3.2-2.4" stroke="#b0563d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+<circle cx="24.6" cy="30.2" r="2" fill="#f8bbd0" opacity="0.65"/>
+<circle cx="39.4" cy="30.2" r="2" fill="#f8bbd0" opacity="0.65"/>
+</svg>
+</div>
+<h1>Rebeca 2.0</h1>
+<p class="subtitle">Assistente Pessoal Modular</p>
+</header>
+<main class="chat-panel" id="chatPanel">
+<div class="chat-messages" id="chatMessages">
+<div class="message bot-message">
+<div class="message-content">
+<span class="sender">Rebeca</span>
+<p>Olá! Sou a Rebeca 2.0, sua assistente pessoal. Como posso ajudar?</p>
+</div>
+</div>
+</div>
+</main>
+<footer class="input-area">
+<div class="input-container">
+<textarea id="userInput" placeholder="Digite sua mensagem..." rows="1"></textarea>
+<button id="micButton" class="mic-btn" title="Falar" aria-label="Microfone">
+<svg viewBox="0 0 24 24" width="24" height="24">
+<path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+<path fill="currentColor" d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+</svg>
+</button>
+<button id="sendButton" class="send-btn" title="Enviar" aria-label="Enviar">
+<svg viewBox="0 0 24 24" width="24" height="24">
+<path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+</svg>
+</button>
+</div>
+<div class="status-bar" id="statusBar"></div>
+</footer>
+</div>
+<script src="app.js"></script>
+<script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
     navigator.serviceWorker.register('./sw.js')
@@ -72,6 +72,6 @@ if ('serviceWorker' in navigator) {
       .catch(function(err) { console.log('SW registration failed:', err); });
   });
 }
-&lt;/script&gt;
-&lt;/body&gt;
-&lt;/html&gt;
+</script>
+</body>
+</html>
