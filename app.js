@@ -592,5 +592,18 @@ function setupEventListeners() {
   });
 }
 
+// Public entry point used by the HTML button as a fallback to event binding.
+window.rebecaSendMessage = function() {
+  const button = document.getElementById('sendButton');
+  const status = document.getElementById('statusBar');
+  if (status) { status.textContent = 'Enviando...'; status.className = 'status-bar status-info'; }
+  if (button) button.disabled = true;
+  Promise.resolve(sendMessage()).catch(function(error) {
+    if (button) button.disabled = false;
+    showStatus('Falha no envio: ' + (error && error.message ? error.message : error), 'error');
+    console.error('Falha no envio:', error);
+  });
+};
+
 // Initialize app
 init();
