@@ -28,6 +28,7 @@ function init() {
   addSettingsButton();
   renderChat();
   setupEventListeners();
+  initSpeechRecognition();
   checkApiKey();
 }
 
@@ -424,14 +425,16 @@ async function sendMessage() {
     saveToStorage();
     if (voiceEnabled) speak(response);
   } catch (error) {
-    showStatus('Não consegui resposta: ' + (error.message || error), 'error');
+    const detail = 'Não consegui resposta: ' + (error.message || error);
+    showStatus(detail, 'error');
+    addMessageToDOM('assistant', detail);
     console.error('Error calling Gemini API:', error);
   } finally {
     showLoading(false);
   }
 }
 
-// Call Gemini API with a hard client timeout and automatic model fallback.
+// Call Gemini API with a hard client timeout and automatic retry.
 // Google AI Developers Forum has documented direct API hangs/503s on gemini-3.8-flash.
 async function callGeminiAPI(userMessage, apiKey) {
   const model = GEMINI_MODEL;
@@ -507,8 +510,8 @@ async function callGeminiAPI(userMessage, apiKey) {
       const timeout = new Promise((_, reject) => {
         timeoutId = setTimeout(() => {
           controller.abort();
-          reject(new Error('Tempo limite: Gemini não respondeu em 20 segundos.'));
-        }, 20000);
+          reject(new Error('Tempo limite: Gemini não respondeu em 60 segundos.'));
+        }, 60000);
       });
       return await Promise.race([request, timeout]);
     } catch (error) {
@@ -536,6 +539,7 @@ function initSpeechRecognition() {
   recognition.lang = 'pt-BR';
   recognition.continuous = false;
   recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
   
   recognition.onstart = function() {
     micButton.classList.add('recording');
@@ -546,6 +550,13 @@ function initSpeechRecognition() {
     const transcript = event.results[0][0].transcript;
     userInput.value = transcript;
     micButton.classList.remove('recording');
+    if (transcript && transcript.trim()) {
+      showStatus('Entendi. Enviando sua fala...', 'info');
+      sendMessage().catch(function(error) {
+        showLoading(false);
+        showStatus('Falha ao enviar sua fala: ' + (error.message || error), 'error');
+      });
+    }
   };
   
   recognition.onerror = function(event) {
@@ -610,8 +621,14 @@ function setupEventListeners() {
   });
   
   micButton.addEventListener('click', function() {
-    if (recognition) {
+    if (!recognition) {
+      showStatus('Reconhecimento de voz não disponível neste navegador. Abra no Chrome e permita o microfone.', 'error');
+      return;
+    }
+    try {
       recognition.start();
+    } catch (error) {
+      showStatus('Não foi possível iniciar o microfone: ' + error.message, 'error');
     }
   });
 }
